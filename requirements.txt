@@ -1,11 +1,16 @@
-# Versões usadas no fine-tuning inicial (ver artifacts/potholes-yolo11n-finetuning-v1/pip_freeze.txt)
-ultralytics==8.4.216
-torch==2.11.0
-torchvision==0.26.0
-numpy==2.3.0
-pandas==2.3.0
-matplotlib==3.10.8
-opencv-python==5.1.0.95
-PyYAML==6.0.3
-scikit-learn==1.8.0
-pillow
+# Versões usadas no treino do YOLO26n (ver artifacts/potholes-yolo26n-v1/pip_freeze.txt).
+# Python 3.12+ (treino feito em 3.14). Para GPU, instale antes o torch da sua plataforma
+# (CUDA/ROCm) seguindo https://pytorch.org/get-started/locally/ e depois este arquivo.
+ultralytics==8.4.220
+torch>=2.6
+torchvision>=0.21
+numpy>=2.0
+pandas>=2.2
+matplotlib>=3.9
+opencv-python>=4.10
+PyYAML>=6.0
+scikit-learn>=1.5
+pillow>=10.0
+# Somente para os notebooks de fine-tuning e de avaliação fora do domínio
+albumentations==2.0.8
+datasets>=3.0
