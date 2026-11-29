@@ -1,14 +1,12 @@
-"""Inferência do UrbanSense (YOLO26n ajustado) em imagem, pasta ou vídeo.
+"""Roda o modelo de buracos numa imagem, pasta ou vídeo.
 
-Exemplos:
+Uso:
     python src/inferir.py --source exemplos/imagens
-    python src/inferir.py --source exemplos/imagens/Rain_teste.jpg --conf 0.4
-    python src/inferir.py --source caminho/do/video.mp4
+    python src/inferir.py --source exemplos/imagens/chuva_2_objetos.jpg --conf 0.4
+    python src/inferir.py --source video.mp4
 
-Pré-processamento: o Ultralytics redimensiona a entrada para --imgsz (1088, o mesmo
-do treino) mantendo a proporção (letterbox) e normaliza os pixels para [0, 1].
-Pós-processamento: o YOLO26 é NMS-free; as caixas abaixo de --conf são descartadas
-e cada detecção vira uma linha "classe, confiança, caixa" e uma mensagem de retorno.
+Usa imgsz=1088, igual ao treino. O redimensionamento e a normalização
+ficam por conta do Ultralytics.
 """
 
 import argparse
@@ -23,7 +21,7 @@ NOMES_PT = {"pothole": "buraco", "manhole_cover": "tampa de bueiro"}
 
 
 def mensagem_feedback(contagem: Counter) -> str:
-    """Regra determinística que transforma as detecções na resposta ao usuário."""
+    # bueiro não conta como ocorrência, só buraco
     buracos = contagem.get("pothole", 0)
     if buracos:
         return f"{buracos} buraco(s) detectado(s). Ocorrência registrada."
