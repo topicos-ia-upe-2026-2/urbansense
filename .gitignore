@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+.venv311
 .ipynb_checkpoints/
 
 # Pacotes e builds
