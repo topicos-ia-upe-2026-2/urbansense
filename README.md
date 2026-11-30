@@ -158,3 +158,6 @@ Execute `src/finetuning.ipynb`. Parâmetros no próprio notebook (YOLO11n pré-t
 Os resultados do fine-tuning (curvas, matrizes de confusão, métricas e imagens com detecções) estão versionados em `runs/potholes-yolo11n-finetuning-v1/` (treino/validação) e `runs/potholes-yolo11n-finetuning-v1-test/` (teste). O registro do experimento, as curvas e o `pip_freeze.txt` ficam em `artifacts/potholes-yolo11n-finetuning-v1/`.
 
 Os arquivos de pesos (`*.pt`) não são versionados. Eles são gerados ao executar `src/finetuning.ipynb` e ficam em `runs/potholes-yolo11n-finetuning-v1/weights/best.pt`. Para usar: `YOLO("best.pt")` com a biblioteca `ultralytics`.
+
+# Acesso ao aplicativo
+O aplicativo oferece uma demonstração do que será entregue na E4. O modelo rodará dentro do app com o `best.tflite`. É uma implementação complexa que será entregue na entrega final. Link para Download do apk https://expo.dev/accounts/emanuelemds/projects/urbansense/builds/a3ff17e7-9e0c-43da-96a6-16a494eb3745[https://expo.dev/accounts/emanuelemds/projects/urbansense/builds/a3ff17e7-9e0c-43da-96a6-16a494eb3745]
