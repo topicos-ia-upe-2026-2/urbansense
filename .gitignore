@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+.venv311
 .ipynb_checkpoints/
 
 # Pacotes e builds
@@ -27,7 +28,7 @@ data/*
 *.tar.gz
 *.h5
 *.pkl
-*.pt
+# *.pt
 *.pth
 *.onnx
 *.safetensors
@@ -46,3 +47,6 @@ Thumbs.db
 
 # Dataset bruto (baixar do Figshare, ver README)
 Potholes_dataset/
+
+# Saídas locais do src/inferir.py
+runs/inferencia/
