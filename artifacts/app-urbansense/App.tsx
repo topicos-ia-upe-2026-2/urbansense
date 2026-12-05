@@ -14,25 +14,15 @@ import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { ImagePickerAsset } from 'expo-image-picker';
+import { LiveInspection } from './LiveInspection';
+import { C } from './theme';
 
 type ScreenState = 'ready' | 'photo' | 'analyzing' | 'result';
-
-const C = {
-  background: '#111510',
-  surface: '#1B211B',
-  surfaceRaised: '#242C24',
-  line: '#343D33',
-  text: '#F4F6F0',
-  muted: '#A6B0A2',
-  faint: '#778273',
-  lime: '#D7F36A',
-  amber: '#FFC45C',
-  red: '#FF806D',
-};
 
 export default function App() {
   const [photo, setPhoto] = useState<ImagePickerAsset | null>(null);
   const [screenState, setScreenState] = useState<ScreenState>('ready');
+  const [live, setLive] = useState(false);
 
   const selectPhoto = async (source: 'camera' | 'library') => {
     try {
@@ -83,6 +73,7 @@ export default function App() {
     <SafeAreaProvider>
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar style="light" />
+      {live ? <LiveInspection onBack={() => setLive(false)} /> : (
       <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
         <View style={styles.topbar}>
           <View style={styles.brandMark} accessibilityLabel="Urbansense">
@@ -93,7 +84,6 @@ export default function App() {
             <Text style={styles.brandName}>URBANSENSE</Text>
             <Text style={styles.brandCaption}>VISÃO COMPUTACIONAL</Text>
           </View>
-          <View style={styles.demoPill}><View style={styles.demoDot} /><Text style={styles.demoLabel}>DEMO</Text></View>
         </View>
 
         <View style={styles.headingBlock}>
@@ -103,9 +93,15 @@ export default function App() {
           <Text style={styles.intro}>
             {hasPhoto
               ? 'Veja como o aplicativo destaca uma área suspeita na imagem.'
-              : 'Fotografe a via ou escolha uma imagem para ver a demonstração.'}
+              : 'Monitore a pista com a câmera ou teste a demonstração com uma foto.'}
           </Text>
         </View>
+
+        {!hasPhoto && (
+          <View style={styles.liveAction}>
+            <ActionButton label="Vídeo ao vivo" sublabel="Analisar a pista com o YOLO a cada 2 segundos" icon="VÍDEO" primary onPress={() => setLive(true)} />
+          </View>
+        )}
 
         {hasPhoto && photo ? (
           <View style={styles.photoCard}>
@@ -180,7 +176,7 @@ export default function App() {
         <View style={styles.actions}>
           {!hasPhoto ? (
             <>
-              <ActionButton label="Tirar uma foto" sublabel="Abrir câmera" icon="CAM" primary onPress={() => selectPhoto('camera')} />
+              <ActionButton label="Tirar uma foto" sublabel="Testar a demonstração com a câmera" icon="CAM" onPress={() => selectPhoto('camera')} />
               <ActionButton label="Escolher da galeria" sublabel="Usar uma imagem existente" icon="FOTO" onPress={() => selectPhoto('library')} />
             </>
           ) : isResult ? (
@@ -193,8 +189,8 @@ export default function App() {
           )}
         </View>
 
-        <View style={styles.footer}><View style={styles.footerLine} /><Text style={styles.footerText}>PROTÓTIPO DE INTERFACE · MODELO NÃO INTEGRADO</Text><View style={styles.footerLine} /></View>
       </ScrollView>
+      )}
     </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -248,9 +244,6 @@ const styles = StyleSheet.create({
   brandCopy: { marginLeft: 11 },
   brandName: { color: C.text, fontWeight: '800', fontSize: 12, letterSpacing: 1.2 },
   brandCaption: { color: C.faint, fontSize: 9, fontWeight: '700', letterSpacing: 1.25, marginTop: 3 },
-  demoPill: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6, borderColor: '#46513A', borderWidth: 1, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 6 },
-  demoDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.lime },
-  demoLabel: { color: C.lime, fontSize: 9, fontWeight: '800', letterSpacing: 1.2 },
   headingBlock: { marginBottom: 23 },
   eyebrow: { color: C.lime, fontSize: 10, fontWeight: '800', letterSpacing: 1.7, marginBottom: 10 },
   heading: { color: C.text, fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -1.2 },
@@ -285,7 +278,7 @@ const styles = StyleSheet.create({
   photo: { width: '100%', height: '100%' },
   photoTag: { position: 'absolute', top: 11, left: 11, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: 'rgba(17,21,16,0.86)', borderWidth: 1, borderColor: 'rgba(215,243,106,0.38)' },
   photoTagText: { fontSize: 8, fontWeight: '800', letterSpacing: 1, color: C.lime },
-  detectionLayer: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  detectionLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   boundingBox: { width: '48%', height: '42%', borderColor: C.amber, borderWidth: 1.5, borderRadius: 3, position: 'relative' },
   corner: { width: 14, height: 14, borderColor: C.amber, position: 'absolute' },
   cornerTL: { top: -2, left: -2, borderTopWidth: 3, borderLeftWidth: 3 },
@@ -295,7 +288,7 @@ const styles = StyleSheet.create({
   boxLabel: { position: 'absolute', bottom: '100%', left: -1, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.amber, paddingHorizontal: 7, paddingVertical: 5, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   boxLabelDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#3F321A' },
   boxLabelText: { fontSize: 8, fontWeight: '900', letterSpacing: 0.6, color: '#332712' },
-  analyzingOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(12,16,12,0.72)', alignItems: 'center', justifyContent: 'center', gap: 11 },
+  analyzingOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(12,16,12,0.72)', alignItems: 'center', justifyContent: 'center', gap: 11 },
   analyzingText: { color: C.lime, fontWeight: '800', letterSpacing: 1.4, fontSize: 10 },
   scanLine: { position: 'absolute', height: 1, width: '76%', top: '53%', backgroundColor: C.lime, opacity: 0.58 },
   photoMeta: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingTop: 11, paddingBottom: 3 },
@@ -324,6 +317,7 @@ const styles = StyleSheet.create({
   progressCopy: { flex: 1 },
   progressTitle: { color: C.text, fontSize: 12, fontWeight: '700' },
   progressDescription: { color: C.muted, fontSize: 10, marginTop: 3 },
+  liveAction: { marginBottom: 14 },
   actions: { gap: 10, marginTop: 1 },
   actionButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, minHeight: 65, borderWidth: 1, borderColor: C.line, borderRadius: 15, paddingHorizontal: 13 },
   actionButtonPrimary: { backgroundColor: C.lime, borderColor: C.lime },
@@ -342,7 +336,4 @@ const styles = StyleSheet.create({
   actionArrowPrimary: { color: '#27321B', fontSize: 24 },
   secondaryTextButton: { alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 9 },
   secondaryText: { color: C.muted, fontSize: 11, fontWeight: '600' },
-  footer: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 25 },
-  footerLine: { height: 1, backgroundColor: '#293029', flex: 1 },
-  footerText: { color: C.faint, fontSize: 7, letterSpacing: 1.1, fontWeight: '700' },
 });

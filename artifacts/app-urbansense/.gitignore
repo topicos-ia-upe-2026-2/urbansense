@@ -5,3 +5,9 @@ web-build/
 coverage/
 *.log
 .DS_Store
+
+# Expo project manifests are required to install and run the app.
+!/package.json
+!/package-lock.json
+!/app.json
+!/tsconfig.json

@@ -1,39 +1,42 @@
-# Urbansense — demonstração Expo
+# UrbanSense no Android
 
-Aplicativo de uma única função para demonstrar o fluxo de inspeção visual de uma pista. A pessoa escolhe uma imagem da galeria ou tira uma foto, inicia a demonstração e vê a própria imagem com uma região destacada.
+**Vídeo ao vivo** abre a câmera traseira e envia um quadro JPEG a cada dois segundos ao computador. O servidor executa o YOLO e devolve a contagem de buracos, as classes, as confianças e as coordenadas normalizadas das caixas. O app mostra a contagem e as confianças do último quadro e toca um sinal sempre que o resultado inclui um buraco. Se uma análise ainda estiver em andamento, o app pula o próximo disparo para evitar uma fila de quadros atrasados.
 
-## Estado desta demonstração
+O servidor analisa as imagens em memória. O app remove o JPEG temporário depois da requisição. O modo de foto continua como demonstração ilustrativa.
 
-O modelo YOLO em `.tflite` **não está incluído nem conectado**. Ao tocar em “Mostrar resultado”, o app espera brevemente e apresenta uma caixa ilustrativa fixa. A tela deixa claro que isso não é uma detecção real. O ponto de integração está na função `analyzePhoto` em `App.tsx`.
+## Rodar no celular com Expo Go
 
-## O que o app faz
+Use Node.js 22.13+ e Expo Go compatível com o SDK 58. O celular e o computador precisam estar na mesma rede Wi-Fi.
 
-- Abre a câmera para capturar uma foto.
-- Abre a galeria para escolher uma foto existente.
-- Mostra uma resposta ilustrativa sobre a imagem selecionada, com contorno amarelo.
-- Usa vibração tátil ao selecionar a imagem, iniciar e concluir a demonstração.
-- Mantém a foto apenas na memória da tela enquanto o app está aberto.
+1. Em um terminal, na pasta `urbansense`, instale as dependências do Python e inicie o servidor de inferência.
 
-Não há login, histórico, persistência, banco de dados, upload, chamadas de rede ou analytics.
+   ```powershell
+   python -m pip install -r requirements.txt
+   python src/servir_app.py --host 0.0.0.0
+   ```
 
-## Executar
+2. Em outro terminal, ainda a partir de `urbansense`, inicie o Expo na rede local.
 
-Requer Node.js 22.13+ e Expo CLI via `npx`. Use uma versão do Expo Go compatível com o SDK 58.
+   ```powershell
+   cd artifacts\app-urbansense
+   npm.cmd install
+   npm.cmd start -- --lan --go
+   ```
 
-```bash
-npm install
-npx expo start
+3. No Expo Go, escaneie o QR code e selecione **Vídeo ao vivo → Iniciar monitoramento**. Permita o acesso à câmera.
+
+Por padrão, o app conecta à porta `8000` no mesmo IP anunciado pelo Expo. Se a API estiver em outro IP ou porta, configure `EXPO_PUBLIC_INFERENCE_URL` antes de iniciar o Expo. Por exemplo, no PowerShell, execute `$env:EXPO_PUBLIC_INFERENCE_URL = 'http://192.168.1.10:8000'` com o endereço do seu computador. Ao testar no emulador com o Metro em `localhost`, use `http://10.0.2.2:8000` para alcançar a API na máquina anfitriã.
+
+## Trocar o modelo
+
+Edite [`runs/app-urbansense.ini`](../../runs/app-urbansense.ini) e reinicie `servir_app.py`. O valor de `modelo` é relativo a `urbansense/runs`.
+
+```ini
+[inferencia]
+modelo=potholes-yolo26n-v1/weights/best.pt
+classe_buraco=pothole
+imgsz=1088
+confianca=0.25
 ```
 
-Use o QR code com o Expo Go em um aparelho físico. O acesso à câmera e à galeria é solicitado pelo próprio sistema operacional quando necessário. A vibração depende do aparelho.
-
-## Conectar o modelo depois
-
-Quando o `.tflite` estiver disponível, substitua apenas a resposta demonstrativa de `analyzePhoto` por uma chamada de inferência local. A integração real precisará ler o tensor de saída do modelo YOLO, converter as caixas para as coordenadas da foto apresentada, desenhar essas caixas e classificar se existe uma detecção de buraco. A saída exata depende da variante YOLO e do formato de exportação do modelo.
-
-O projeto não escolhe nem instala uma biblioteca de inferência enquanto o arquivo e sua especificação não existem. A inferência deverá permanecer no dispositivo; a fotografia não precisa sair do aparelho.
-
-# Build
-Rodar os comandos abaixo
-`npx eas-cli@latest login`
-`npm run build:apk`
+Se o novo modelo usar outro nome para a classe de buraco, ajuste `classe_buraco` para o nome gravado nos pesos. O servidor usa CPU por padrão e aceita `--device 0` quando o ambiente PyTorch tem uma GPU compatível.
