@@ -6,6 +6,7 @@
 
 > **Início rápido:** `pip install -r requirements.txt` e `python src/inferir.py --source exemplos/imagens`.
 > Os pesos ajustados já estão no repositório; veja a [seção 8](#8-como-executar).
+> Para a demonstração ao vivo no celular, veja a [seção 8.5](#85-aplicativo-com-vídeo-ao-vivo).
 
 ## Sumário
 
@@ -34,14 +35,18 @@ A captura ocorre durante o deslocamento, no momento em que a irregularidade é v
 
 ## 2. Solução e escopo
 
-O UrbanSense é um sistema de identificação e registro de irregularidades urbanas que integra óculos inteligentes Meta Ray-Ban, aplicativo móvel e uma API de visão computacional. A câmera captura imagens periodicamente quando o aplicativo detecta movimento; o GPS fornece as coordenadas. A API processa as imagens com o modelo **YOLO26n ajustado**, identifica **buracos (pothole)** e associa a localização. A ocorrência é encaminhada ao órgão responsável por e-mail, e o usuário recebe retorno por áudio nos óculos. O modelo também reconhece **tampas de bueiro (manhole_cover)**, mas só como contraexemplo: elas não viram ocorrência.
+O UrbanSense é um sistema de identificação de irregularidades urbanas por visão computacional. A proposta completa usa óculos inteligentes Meta Ray-Ban, aplicativo móvel e uma API: a câmera captura imagens durante o deslocamento, o modelo identifica **buracos (pothole)**, o GPS fornece as coordenadas e a ocorrência é encaminhada ao órgão responsável. O modelo também reconhece **tampas de bueiro (manhole_cover)**, mas só como contraexemplo: elas não contam como buraco.
 
-| Contemplado | Fora do escopo |
+**O que esta versão entrega:** o app usa a câmera do celular, envia um quadro a cada 2 segundos a um servidor na rede local, mostra o que o **YOLO26n ajustado** detectou e toca um aviso quando há buraco.
+
+| Implementado | Planejado (não implementado) |
 |---|---|
-| Captura periódica condicionada ao movimento | Vídeo contínuo e análise de todos os quadros |
-| Detecção de buracos com YOLO26n (bueiro como contraexemplo) | Resíduos e outras categorias (ver `docs/decisoes.md`) |
-| Georreferenciamento por GPS | Rastreamento contínuo do usuário |
-| Confirmação por áudio e contingências | Acompanhamento da resolução da ocorrência |
+| Captura periódica pela câmera do celular | Óculos Meta Ray-Ban e captura condicionada ao movimento |
+| Detecção de buracos com YOLO26n (bueiro como contraexemplo) | Georreferenciamento por GPS |
+| Servidor de inferência na rede local | API hospedada na nuvem |
+| Contagem, confiança e aviso sonoro no celular | Registro e envio da ocorrência ao órgão municipal; mensagem por voz |
+
+Ficam fora do escopo: vídeo analisado quadro a quadro, resíduos e outras categorias (ver `docs/decisoes.md`), rastreamento contínuo do usuário e acompanhamento da resolução.
 
 ## 3. Artigo-base
 
@@ -99,14 +104,22 @@ A divisão é feita por `src/pre-processamento.ipynb`: 70/15/15, estratificada p
 
 ## 6. Arquitetura
 
-- **Câmera:** os óculos Meta Ray-Ban são acessados pelo Meta Wearables Device Access Toolkit. O aplicativo captura fotos e decodifica HEVC em thread dedicada, e usa a câmera do celular quando os óculos não estão disponíveis.
-- **IA:** o YOLO26n ajustado é carregado uma única vez e reutilizado entre requisições.
-  - *Pré-processamento:* redimensionamento com letterbox para 1088 px e normalização dos pixels para [0, 1].
-  - *Pós-processamento:* filtro de confiança (0,25) e uma regra determinística que transforma as detecções de `pothole` em mensagem textual e resposta por voz. A mesma regra está implementada em `src/inferir.py`.
-- **Backend:** API em Python/FastAPI, com o modelo em memória por singleton thread-safe, implantada com Docker Compose numa VPS Oracle Cloud Free.
-- **Áudio:** a API devolve a mensagem de feedback, que o aplicativo reproduz nos alto-falantes dos óculos.
+```text
+Celular (Expo Go) ── quadro JPEG a cada 2 s ──> src/servir_app.py (computador, rede local)
+       ▲                                                    │ YOLO26n ajustado
+       └──── contagem, classes, confianças e caixas ────────┘
+```
 
-O princípio de privacidade do projeto é *"registrar o problema, não a pessoa"*.
+- **Câmera:** câmera traseira do celular. Se uma análise ainda está em andamento, o app pula o próximo disparo.
+- **IA:** o YOLO26n ajustado é carregado uma única vez e reutilizado entre requisições.
+  - *Pré-processamento:* correção da orientação, redimensionamento com letterbox para 1088 px e normalização dos pixels para [0, 1].
+  - *Pós-processamento:* filtro de confiança (0,25) e contagem apenas das detecções de `pothole`. O `src/inferir.py` aplica a mesma regra e gera a mensagem textual.
+- **Servidor:** `src/servir_app.py`, em Python, com as rotas `GET /health` e `POST /infer`. Não tem autenticação nem HTTPS: use apenas em rede confiável.
+- **Retorno:** o app mostra a contagem e as confianças e toca um aviso sonoro quando há buraco. As caixas ainda não são desenhadas na tela.
+
+**Arquitetura pretendida:** óculos Meta Ray-Ban (Meta Wearables Device Access Toolkit), API hospedada na nuvem, GPS, mensagem por voz e envio da ocorrência.
+
+O princípio de privacidade do projeto é *"registrar o problema, não a pessoa"*. O servidor analisa as imagens em memória, e o app apaga o JPEG temporário depois da requisição.
 
 ## 7. Adaptação e resultados
 
@@ -140,7 +153,7 @@ O ganho foi de +9,7 p.p. de mAP@0.5 e +11,3 p.p. de recall. Mas mudamos várias 
 - ~6–10 ms em GPU (RX 7600).
 - ~180 ms em CPU (máquina Windows de desenvolvimento, medido com `src/inferir.py`).
 
-Na API, com captura periódica e não em vídeo contínuo, a CPU é suficiente.
+Como o app faz captura periódica (um quadro a cada 2 s) e não vídeo contínuo, a CPU é suficiente.
 
 ### 7.3 Recall por condição de captura (teste, conf 0,25, IoU ≥ 0,5)
 
@@ -172,7 +185,10 @@ src/
 ├── fine_tuning.ipynb        # augmentation offline, fine-tuning do YOLO26n, avaliação no teste
 ├── out_of_domain.ipynb      # avaliação no dataset externo Genova Road Damage
 ├── real_domain.ipynb        # inferência no vídeo real de motocicleta
-└── inferir.py               # inferência por linha de comando (imagem, pasta ou vídeo)
+├── inferir.py               # inferência por linha de comando (imagem, pasta ou vídeo)
+└── servir_app.py            # servidor de inferência usado pelo aplicativo
+runs/app-urbansense.ini      # modelo, classe, resolução e confiança usados pelo servidor
+artifacts/app-urbansense/    # aplicativo móvel (Expo)
 exemplos/imagens/            # 6 imagens do conjunto de TESTE + rótulos YOLO (dados de exemplo)
 runs/potholes-yolo26n-v1/    # treino: curvas, matrizes de confusão e pesos (best.pt, last.pt)
 runs/potholes-yolo26n-v1-test/  # avaliação no conjunto de teste
@@ -190,7 +206,7 @@ Os notebooks localizam a raiz procurando uma pasta chamada `urbansense`. Mantenh
 Python 3.12 ou superior (o treino foi feito em 3.14).
 
 ```bash
-git clone <url-do-repositorio> urbansense
+git clone https://github.com/topicos-ia-upe-2026-2/urbansense.git urbansense
 cd urbansense
 python -m venv .venv
 # Windows: .venv\Scripts\activate    |    Linux/macOS: source .venv/bin/activate
@@ -201,13 +217,15 @@ O `requirements.txt` instala o PyTorch padrão do PyPI. Para usar GPU, instale a
 
 ### 8.3 Obtenção dos pesos
 
+O projeto **não usa adaptadores** (como LoRA): o fine-tuning gera um arquivo de pesos completo, o `best.pt`, que é tudo o que a inferência precisa.
+
 | Arquivo | O que é | Como obter |
 |---|---|---|
 | `runs/potholes-yolo26n-v1/weights/best.pt` | **Modelo ajustado** (5,5 MB), usado em toda a inferência | Já versionado: vem com o `git clone` |
 | `runs/potholes-yolo26n-v1/weights/last.pt` | Pesos da última época | Já versionado |
 | `runs/weights/yolo26n.pt` | Pesos base COCO, ponto de partida do fine-tuning | Já versionado. Também baixa sozinho no primeiro `YOLO("yolo26n.pt")` ou pelo link da seção 4 |
 
-Para gerar os pesos de novo, siga a seção 8.5. Para usar em código:
+Para gerar os pesos de novo, siga a seção 8.6. Para usar em código:
 
 ```python
 from ultralytics import YOLO
@@ -245,7 +263,30 @@ O mesmo pode ser feito pela CLI do Ultralytics:
 yolo predict model=runs/potholes-yolo26n-v1/weights/best.pt source=exemplos/imagens imgsz=1088 conf=0.25
 ```
 
-### 8.5 Reproduzir o treino e a avaliação completos
+### 8.5 Aplicativo com vídeo ao vivo
+
+**Requisitos:** Node.js 22.13+, Expo Go compatível com o SDK 58 no celular, e celular e computador na mesma rede Wi-Fi.
+
+1. Na raiz do projeto, com as dependências da seção 8.2 instaladas, inicie o servidor:
+   ```bash
+   python src/servir_app.py --host 0.0.0.0
+   ```
+2. Em outro terminal, inicie o aplicativo:
+   ```bash
+   cd artifacts/app-urbansense
+   npm install
+   npm start -- --lan --go
+   ```
+   No PowerShell, use `npm.cmd` no lugar de `npm` se a execução de scripts estiver bloqueada.
+3. Leia o QR code com o Expo Go, toque em **Vídeo ao vivo → Iniciar monitoramento** e permita o acesso à câmera.
+
+O app procura o servidor na porta 8000 do mesmo IP anunciado pelo Expo. Para usar outro endereço, defina `EXPO_PUBLIC_INFERENCE_URL` antes do `npm start`. Se o celular não conectar, verifique se o firewall do computador libera a porta 8000.
+
+O servidor usa CPU por padrão (`--device 0` para GPU). O modelo é definido em `runs/app-urbansense.ini`. Detalhes em [artifacts/app-urbansense/README.md](artifacts/app-urbansense/README.md).
+
+> O modo de **foto** do app (tirar foto ou escolher da galeria) é apenas ilustrativo: a caixa exibida é fixa e não vem do modelo. A detecção real está no **Vídeo ao vivo**.
+
+### 8.6 Reproduzir o treino e a avaliação completos
 
 1. **Dataset:** baixe-o no Figshare (https://doi.org/10.6084/m9.figshare.21214400) e extraia as pastas `Clear_weather`, `Evening`, `Night`, `Rain` e `Sunset` (cada uma com `.jpg` + `.txt`) em `data/dataset/`.
 2. **Pré-processamento:** execute `src/pre-processamento.ipynb`. Ele gera `data/Potholes_dataset_dividido/` com `data.yaml` e `manifest.csv`.
@@ -314,7 +355,7 @@ Inferência: 6,3 ms por quadro em GPU. Vídeo anotado: `runs/detect/predict/test
 
 1. **O modelo transfere para o ponto de vista do motociclista, mas com recall baixo.** Ele acerta os buracos grandes e próximos, mas deixa passar trechos de remendo e asfalto degradado. O quadro 300 é um exemplo: `docs/img/real_falha_nao_detectado_f300.jpg`. Como o app captura imagens periodicamente, um buraco visível em vários quadros tem várias chances de ser detectado, o que compensa em parte o recall baixo.
 2. **A carenagem da moto ocupa a parte de baixo do quadro, onde no dataset fica o capô do carro.** O modelo nunca viu guidão nem painel, e os confunde com bueiro.
-   - **Ação aplicada:** `manhole_cover` não gera ocorrência na aplicação (`src/inferir.py`; decisão em `docs/decisoes.md`). Assim, esses falsos positivos não chegam à prefeitura nem ao usuário.
+   - **Ação aplicada:** `manhole_cover` não conta como buraco nem dispara o aviso sonoro (`src/inferir.py` e `src/servir_app.py`; decisão em `docs/decisoes.md`). O app ainda lista a classe entre as detecções na tela.
    - **Ação planejada:** recortar a região inferior do quadro (ROI) antes da inferência quando a captura for de motocicleta ou de óculos.
 3. **Ressalva:** o Pedro faz parte da equipe e avaliou no papel de motociclista. Ainda falta ouvir um entregador ou mototaxista de fora do grupo usando o protótipo (ver seção 11).
 
@@ -324,6 +365,7 @@ Inferência: 6,3 ms por quadro em GPU. Vídeo anotado: `runs/detect/predict/test
 - **Anotação:** há buracos reais sem anotação no teste e diferença de granularidade entre caixas, o que distorce a precisão medida.
 - **Objetos pequenos e distantes:** são a principal fonte de falsos negativos.
 - **Captura periódica:** pode perder ocorrências entre duas imagens.
+- **Protótipo:** depende de um computador na mesma rede e ainda não tem óculos, GPS nem envio de ocorrências.
 - **Próximos passos:**
   - Coletar e anotar quadros de motocicleta e dos óculos Meta Ray-Ban em vias brasileiras.
   - Aplicar ROI para excluir o veículo do quadro.

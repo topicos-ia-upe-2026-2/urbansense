@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Urbansense",
+    "slug": "urbansense",
+    "version": "1.0.0",
+    "android": {
+      "package": "br.com.pistasegura.demo"
+    },
+    "plugins": [
+      ["expo-camera", { "recordAudioAndroid": false, "microphonePermission": false }],
+      ["expo-audio", { "recordAudioAndroid": false, "microphonePermission": false }]
+    ]
+  }
+}
